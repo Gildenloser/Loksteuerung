@@ -13,10 +13,10 @@ jobs:
     runs-on: windows-latest
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Python einrichten
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
@@ -42,7 +42,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --noconsole --onefile --icon=v100.ico --name="%APP_NAME%" "%SCRIPT%"
 
       - name: Windows EXE hochladen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Loksteuerung-Windows
           path: dist/loksteuerung.exe
@@ -54,10 +54,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Python einrichten
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
@@ -86,7 +86,7 @@ jobs:
           python -c "import importlib.util; from PIL import Image, ImageDraw; spec=importlib.util.spec_from_file_location('app', r'$SCRIPT'); app=importlib.util.module_from_spec(spec); spec.loader.exec_module(app); img=Image.new('RGBA',(64,64),(0,0,0,0)); d=ImageDraw.Draw(img); [d.rectangle([x1,y1,x2-1,y2-1],fill=c) for x1,y1,x2,y2,c in app.V100_ICON_RECTS]; [([d.rectangle([cx-int((20-dy*dy)**0.5),49+dy,cx+int((20-dy*dy)**0.5),49+dy],fill='#111111') for dy in range(-4,5)], d.rectangle([cx-1,48,cx+1,50],fill='#9a9a9a')) for cx in app.V100_ICON_WHEELS]; big=img.resize((256,256),Image.Resampling.NEAREST); big.save('dist/v100.png',format='PNG')"
 
       - name: Linux-Paket hochladen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Loksteuerung-Linux
           path: dist/
@@ -98,10 +98,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Code auschecken
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Python einrichten
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
@@ -128,7 +128,7 @@ jobs:
           python -m PyInstaller --noconfirm --clean --windowed --onefile --icon=v100.icns --name="$APP_NAME" "$SCRIPT"
 
       - name: Fertige Mac-App hochladen
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Loksteuerung-macOS
           path: dist/Loksteuerung.app
