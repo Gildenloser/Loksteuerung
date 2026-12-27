@@ -1,0 +1,134 @@
+name: Build Alle Plattformen (Win, Linux, Mac)
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+
+jobs:
+  # ==========================================
+  # 1. WINDOWS BUILD (.exe)
+  # ==========================================
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Pakete installieren
+        run: python -m pip install --upgrade pip pillow pyinstaller
+
+      - name: Neueste Version finden, Icon bauen & EXE kompilieren
+        shell: cmd
+        run: |
+          set "PREFIX=loksteuerung_mit_gleisbild_"
+          set "APP_NAME=loksteuerung"
+
+          for /f "delims=" %%F in ('python -c "import glob, re; files = glob.glob('%PREFIX%*.py'); latest = max(files, key=lambda f: int(re.search(r'(\d+)\.py$', f).group(1)) if re.search(r'(\d+)\.py$', f) else -1, default=''); print(latest)"') do set "SCRIPT=%%F"
+
+          if "%SCRIPT%"=="" (
+            echo FEHLER: Keine passende Datei gefunden!
+            exit /b 1
+          )
+          echo Baue aus neuester Version: %SCRIPT%
+
+          python -c "import importlib.util; from PIL import Image, ImageDraw; spec=importlib.util.spec_from_file_location('app', r'%SCRIPT%'); app=importlib.util.module_from_spec(spec); spec.loader.exec_module(app); img=Image.new('RGBA',(64,64),(0,0,0,0)); d=ImageDraw.Draw(img); [d.rectangle([x1,y1,x2-1,y2-1],fill=c) for x1,y1,x2,y2,c in app.V100_ICON_RECTS]; [([d.rectangle([cx-int((20-dy*dy)**0.5),49+dy,cx+int((20-dy*dy)**0.5),49+dy],fill='#111111') for dy in range(-4,5)], d.rectangle([cx-1,48,cx+1,50],fill='#9a9a9a')) for cx in app.V100_ICON_WHEELS]; big=img.resize((256,256),Image.Resampling.NEAREST); big.save('v100.ico',format='ICO',sizes=[(16,16),(24,24),(32,32),(48,48),(64,64),(128,128),(256,256)])"
+
+          python -m PyInstaller --noconfirm --clean --noconsole --onefile --icon=v100.ico --name="%APP_NAME%" "%SCRIPT%"
+
+      - name: Windows EXE hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Loksteuerung-Windows
+          path: dist/loksteuerung.exe
+
+  # ==========================================
+  # 2. LINUX BUILD (Binary + PNG + .desktop)
+  # ==========================================
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: System-Abhaengigkeiten (Tkinter) & Python-Pakete installieren
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-tk
+          python -m pip install --upgrade pip pillow pyinstaller
+
+      - name: Neueste Version finden & Linux-App kompilieren
+        run: |
+          PREFIX="loksteuerung_mit_gleisbild_"
+          APP_NAME="loksteuerung"
+
+          SCRIPT=$(python -c "import glob, re; files = glob.glob('${PREFIX}*.py'); latest = max(files, key=lambda f: int(re.search(r'(\d+)\.py$', f).group(1)) if re.search(r'(\d+)\.py$', f) else -1, default=''); print(latest)")
+
+          if [ -z "$SCRIPT" ]; then
+            echo "FEHLER: Keine passende Datei gefunden!"
+            exit 1
+          fi
+          echo "Baue aus neuester Version: $SCRIPT"
+
+          python -m PyInstaller --noconfirm --clean --noconsole --onefile --name="$APP_NAME" "$SCRIPT"
+
+          # PNG Icon im dist-Ordner erzeugen
+          python -c "import importlib.util; from PIL import Image, ImageDraw; spec=importlib.util.spec_from_file_location('app', r'$SCRIPT'); app=importlib.util.module_from_spec(spec); spec.loader.exec_module(app); img=Image.new('RGBA',(64,64),(0,0,0,0)); d=ImageDraw.Draw(img); [d.rectangle([x1,y1,x2-1,y2-1],fill=c) for x1,y1,x2,y2,c in app.V100_ICON_RECTS]; [([d.rectangle([cx-int((20-dy*dy)**0.5),49+dy,cx+int((20-dy*dy)**0.5),49+dy],fill='#111111') for dy in range(-4,5)], d.rectangle([cx-1,48,cx+1,50],fill='#9a9a9a')) for cx in app.V100_ICON_WHEELS]; big=img.resize((256,256),Image.Resampling.NEAREST); big.save('dist/v100.png',format='PNG')"
+
+      - name: Linux-Paket hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Loksteuerung-Linux
+          path: dist/
+
+  # ==========================================
+  # 3. MACOS BUILD (.app)
+  # ==========================================
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Pakete installieren
+        run: python -m pip install --upgrade pip pillow pyinstaller
+
+      - name: Neueste Version finden, Icon bauen & App kompilieren
+        run: |
+          PREFIX="loksteuerung_mit_gleisbild_"
+          APP_NAME="Loksteuerung"
+
+          SCRIPT=$(python -c "import glob, re; files = glob.glob('${PREFIX}*.py'); latest = max(files, key=lambda f: int(re.search(r'(\d+)\.py$', f).group(1)) if re.search(r'(\d+)\.py$', f) else -1, default=''); print(latest)")
+
+          if [ -z "$SCRIPT" ]; then
+            echo "FEHLER: Keine passende Datei gefunden!"
+            exit 1
+          fi
+          echo "Baue aus neuester Version: $SCRIPT"
+
+          mkdir -p v100.iconset
+          python -c "import importlib.util; from PIL import Image, ImageDraw; spec=importlib.util.spec_from_file_location('app', r'$SCRIPT'); app=importlib.util.module_from_spec(spec); spec.loader.exec_module(app); img=Image.new('RGBA',(64,64),(0,0,0,0)); d=ImageDraw.Draw(img); [d.rectangle([x1,y1,x2-1,y2-1],fill=c) for x1,y1,x2,y2,c in app.V100_ICON_RECTS]; [([d.rectangle([cx-int((20-dy*dy)**0.5),49+dy,cx+int((20-dy*dy)**0.5),49+dy],fill='#111111') for dy in range(-4,5)], d.rectangle([cx-1,48,cx+1,50],fill='#9a9a9a')) for cx in app.V100_ICON_WHEELS]; [img.resize((s,s),Image.Resampling.NEAREST).save(f'v100.iconset/icon_{s}x{s}.png') for s in [16,32,128,256,512]]; [img.resize((s*2,s*2),Image.Resampling.NEAREST).save(f'v100.iconset/icon_{s}x{s}@2x.png') for s in [16,32,128,256,512]]"
+          iconutil -c icns v100.iconset -o v100.icns
+
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon=v100.icns --name="$APP_NAME" "$SCRIPT"
+
+      - name: Fertige Mac-App hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Loksteuerung-macOS
+          path: dist/Loksteuerung.app
