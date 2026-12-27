@@ -1,0 +1,51 @@
+name: Build macOS App
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  workflow_dispatch: # Ermöglicht manuelles Starten per Klick in GitHub
+
+jobs:
+  build-macos:
+    runs-on: macos-latest
+
+    steps:
+      - name: Code auschecken
+        uses: actions/checkout@v4
+
+      - name: Python einrichten
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Pakete installieren
+        run: |
+          python -m pip install --upgrade pip pillow pyinstaller
+
+      - name: Neueste Version finden, Icon bauen & App kompilieren
+        run: |
+          PREFIX="loksteuerung_mit_gleisbild_"
+          APP_NAME="Loksteuerung"
+
+          # Neueste Python-Datei ermitteln
+          SCRIPT=$(python -c "import glob, re; files = glob.glob('${PREFIX}*.py'); latest = max(files, key=lambda f: int(re.search(r'(\d+)\.py$', f).group(1)) if re.search(r'(\d+)\.py$', f) else -1, default=''); print(latest)")
+
+          if [ -z "$SCRIPT" ]; then
+            echo "FEHLER: Keine Datei mit Muster ${PREFIX}*.py gefunden!"
+            exit 1
+          fi
+          echo "Baue aus neuester Version: $SCRIPT"
+
+          # macOS Icon (.icns) erstellen
+          mkdir -p v100.iconset
+          python -c "import importlib.util; from PIL import Image, ImageDraw; spec=importlib.util.spec_from_file_location('app', r'$SCRIPT'); app=importlib.util.module_from_spec(spec); spec.loader.exec_module(app); img=Image.new('RGBA',(64,64),(0,0,0,0)); d=ImageDraw.Draw(img); [d.rectangle([x1,y1,x2-1,y2-1],fill=c) for x1,y1,x2,y2,c in app.V100_ICON_RECTS]; [([d.rectangle([cx-int((20-dy*dy)**0.5),49+dy,cx+int((20-dy*dy)**0.5),49+dy],fill='#111111') for dy in range(-4,5)], d.rectangle([cx-1,48,cx+1,50],fill='#9a9a9a')) for cx in app.V100_ICON_WHEELS]; [img.resize((s,s),Image.Resampling.NEAREST).save(f'v100.iconset/icon_{s}x{s}.png') for s in [16,32,128,256,512]]; [img.resize((s*2,s*2),Image.Resampling.NEAREST).save(f'v100.iconset/icon_{s}x{s}@2x.png') for s in [16,32,128,256,512]]"
+          iconutil -c icns v100.iconset -o v100.icns
+
+          # PyInstaller Build
+          python -m PyInstaller --noconfirm --clean --windowed --onefile --icon=v100.icns --name="$APP_NAME" "$SCRIPT"
+
+      - name: Fertige Mac-App als ZIP hochladen
+        uses: actions/upload-artifact@v4
+        with:
+          name: Loksteuerung-macOS
+          path: dist/Loksteuerung.app
