@@ -1,0 +1,26 @@
+#!/bin/sh
+# Baut "Loksteuerung.app" auf einem Mac
+set -e
+cd "$(dirname "$0")"
+SRC=loksteuerung_mit_gleisbild_54.py
+[ -f "$SRC" ] || { echo "$SRC fehlt in diesem Ordner."; exit 1; }
+
+if ! python3 -c "import tkinter, sys; sys.exit(tkinter.TkVersion < 8.6)" 2>/dev/null; then
+    echo "Bitte Python von https://www.python.org/downloads/macos/ installieren (enthaelt tkinter)."
+    exit 1
+fi
+
+python3 -m venv build_env
+build_env/bin/python -m pip install pyinstaller pillow
+build_env/bin/python -m PyInstaller --noconfirm --windowed --name Loksteuerung \
+    --hidden-import PIL._tkinter_finder \
+    --distpath . --workpath build_tmp --specpath build_tmp "$SRC"
+
+# Vorhandene Daten uebernehmen, ohne etwas zu ueberschreiben
+DATA="$HOME/Documents/Loksteuerung"
+mkdir -p "$DATA"
+for item in loksteuerung_config.json Maps Images; do
+    if [ -e "$item" ] && [ ! -e "$DATA/$item" ]; then cp -R "$item" "$DATA/"; fi
+done
+
+echo "Fertig: Loksteuerung.app (Daten in $DATA)"
